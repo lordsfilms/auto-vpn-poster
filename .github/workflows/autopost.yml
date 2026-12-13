@@ -25,7 +25,7 @@ jobs:
           curl -fsSL "https://raw.githubusercontent.com/luxxuria/harvester/main/ping_tested.txt" -o sources/source_2.txt
           curl -fsSL "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/BLACK_SS+All_RUS.txt" -o sources/source_3.txt
           curl -fsSL "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/BLACK_VLESS_RUS_mobile.txt" -o sources/source_4.txt
-
+          curl -fsSL "https://githubusercontent.com/lordsfilms/Gepard_vpn/main/checked/RU_Best/ru_white_all_BLACK.txt" -o sources/source_5.txt
       - name: Запуск скрипта отправки
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
