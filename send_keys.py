@@ -9,9 +9,14 @@ import uuid
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 CHAT_ID = os.environ.get("CHAT_ID")
-OUTPUT_FILE = "vpn_keys.txt"
+OUTPUT_PREFIX = "vpn_keys"
 
 MAX_KEYS = 1500  # None — без ограничения количества ключей
+SPLIT_THRESHOLD = 400  # Если ключей больше этого числа — разбиваем на файлы по SPLIT_THRESHOLD
+CHUNK_SIZE = 400  # Сколько ключей класть в один текстовый файл при разбивке
+SLEEP_BETWEEN_FILES = 2.0  # Пауза между отправкой файлов (сек)
+CLEANUP_CHUNKS = True  # Удалять созданные .txt файлы после отправки
+
 ALLOWED_PREFIXES = (
     "vless://",
     "vmess://",
@@ -55,6 +60,31 @@ def collect_keys(source_files: list[str]) -> list[str]:
                     return result
 
     return result
+
+
+def build_key_files(keys: list[str]) -> list[tuple[str, int]]:
+    """
+    Возвращает список кортежей (путь_к_файлу, количество_ключей_в_файле).
+    Если ключей <= SPLIT_THRESHOLD — формирует один файл.
+    Если ключей > SPLIT_THRESHOLD — разбивает на файлы по CHUNK_SIZE.
+    """
+    if len(keys) <= SPLIT_THRESHOLD:
+        file_path = f"{OUTPUT_PREFIX}.txt"
+        with open(file_path, "w", encoding="utf-8") as f:
+            f.write("\n".join(keys) + "\n")
+        return [(file_path, len(keys))]
+
+    chunks = [keys[i : i + CHUNK_SIZE] for i in range(0, len(keys), CHUNK_SIZE)]
+    total_parts = len(chunks)
+    created_files: list[tuple[str, int]] = []
+
+    for idx, part in enumerate(chunks, start=1):
+        file_path = f"{OUTPUT_PREFIX}_part{idx}_of_{total_parts}.txt"
+        with open(file_path, "w", encoding="utf-8") as f:
+            f.write("\n".join(part) + "\n")
+        created_files.append((file_path, len(part)))
+
+    return created_files
 
 
 def send_telegram_document(file_path: str, caption: str, retries: int = 4) -> bool:
@@ -137,14 +167,38 @@ def main():
         print("Ошибка: после сбора и фильтрации ключей не осталось.")
         sys.exit(1)
 
-    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
-        f.write("\n".join(keys) + "\n")
+    files_to_send = build_key_files(keys)
+    total_files = len(files_to_send)
+    sent_count = 0
 
-    caption = f"🔄 Обновление VPN-ключей (.txt)\n📊 Всего ключей: {len(keys)}"
-    if not send_telegram_document(OUTPUT_FILE, caption):
+    for idx, (file_path, part_keys_count) in enumerate(files_to_send, start=1):
+        if total_files == 1:
+            caption = f"🔄 Обновление VPN-ключей (.txt)\n📊 Ключей в файле: {part_keys_count}"
+        else:
+            caption = (
+                f"🔄 Обновление VPN-ключей — часть {idx}/{total_files}\n"
+                f"📊 Ключей в файле: {part_keys_count} (всего: {len(keys)})"
+            )
+
+        if send_telegram_document(file_path, caption):
+            print(f"Файл {file_path} ({part_keys_count} ключей) успешно отправлен в Telegram!")
+            sent_count += 1
+        else:
+            print(f"Ошибка при отправке файла {file_path}.")
+
+        if CLEANUP_CHUNKS and os.path.exists(file_path):
+            try:
+                os.remove(file_path)
+            except OSError:
+                pass
+
+        if idx < total_files:
+            time.sleep(SLEEP_BETWEEN_FILES)
+
+    if sent_count == 0:
         sys.exit(1)
 
-    print(f"Файл {OUTPUT_FILE} ({len(keys)} ключей) успешно отправлен в Telegram!")
+    print(f"Готово! Отправлено файлов: {sent_count}/{total_files}, всего ключей: {len(keys)}.")
 
 
 if __name__ == "__main__":
