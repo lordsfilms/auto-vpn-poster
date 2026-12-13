@@ -11,7 +11,7 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN")
 CHAT_ID = os.environ.get("CHAT_ID")
 OUTPUT_PREFIX = "vpn_keys"
 
-MAX_KEYS = 1500  # None — без ограничения количества ключей
+MAX_KEYS = 9500  # None — без ограничения количества ключей
 SPLIT_THRESHOLD = 400  # Если ключей больше этого числа — разбиваем на файлы по SPLIT_THRESHOLD
 CHUNK_SIZE = 400  # Сколько ключей класть в один текстовый файл при разбивке
 SLEEP_BETWEEN_FILES = 2.0  # Пауза между отправкой файлов (сек)
