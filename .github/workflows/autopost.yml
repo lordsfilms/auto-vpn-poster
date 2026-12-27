@@ -29,5 +29,5 @@ jobs:
       - name: Запуск скрипта отправки
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.CHAT_ID }}
+          CHAT_IDS: ${{ secrets.CHAT_ID }}
         run: python send_keys.py
